@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: body-check
+
+  # --- 데이터베이스 (값은 환경 변수로 넣는다. 비밀번호를 이 파일에 직접 적지 않는다) ---
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/body_check?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:root}
+    password: "${DB_PASSWORD:}"
+
+  # --- JPA ---
+  jpa:
+    hibernate:
+      # update: 개발 중에는 엔티티에 맞춰 테이블을 자동으로 만든다.
+      # 운영 배포 전에는 validate 로 바꾸고 테이블 변경은 직접 관리한다.
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+# --- 서비스 설정 ---
+app:
+  cors:
+    # 화면(React)의 주소. 여러 개면 쉼표로 구분한다.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  ranking:
+    # 랭킹에 오르기 위한 최소 평가 수
+    min-rating-count: 5

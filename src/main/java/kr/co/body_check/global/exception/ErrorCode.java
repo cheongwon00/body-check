@@ -1,0 +1,34 @@
+package kr.co.body_check.global.exception;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * 서비스에서 내려 주는 오류의 종류. 화면은 code 값으로 분기한다.
+ */
+public enum ErrorCode {
+
+	INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
+	INVALID_SCORE(HttpStatus.BAD_REQUEST, "점수는 1점에서 5점 사이여야 합니다."),
+	PASSWORD_MISMATCH(HttpStatus.FORBIDDEN, "비밀번호가 일치하지 않습니다."),
+	IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "사진을 찾을 수 없습니다."),
+	INQUIRY_NOT_FOUND(HttpStatus.NOT_FOUND, "문의를 찾을 수 없습니다."),
+	NICKNAME_DUPLICATED(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
+	ALREADY_RATED(HttpStatus.CONFLICT, "이미 평가한 사진입니다."),
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다.");
+
+	private final HttpStatus status;
+	private final String message;
+
+	ErrorCode(HttpStatus status, String message) {
+		this.status = status;
+		this.message = message;
+	}
+
+	public HttpStatus getStatus() {
+		return status;
+	}
+
+	public String getMessage() {
+		return message;
+	}
+}
