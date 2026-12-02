@@ -8,6 +8,12 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
+	INVALID_NICKNAME(HttpStatus.BAD_REQUEST, "닉네임은 한글, 영문, 숫자, 밑줄(_)로 2~20자여야 합니다."),
+	INVALID_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호는 4~50자여야 합니다."),
+	IMAGE_REQUIRED(HttpStatus.BAD_REQUEST, "사진을 선택해 주세요."),
+	UNSUPPORTED_IMAGE_TYPE(HttpStatus.BAD_REQUEST, "JPEG, PNG, WebP 사진만 올릴 수 있습니다."),
+	INVALID_IMAGE(HttpStatus.BAD_REQUEST, "사진 파일을 읽을 수 없습니다."),
+	IMAGE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "사진 용량이 너무 큽니다."),
 	INVALID_SCORE(HttpStatus.BAD_REQUEST, "점수는 1점에서 5점 사이여야 합니다."),
 	PASSWORD_MISMATCH(HttpStatus.FORBIDDEN, "비밀번호가 일치하지 않습니다."),
 	IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "사진을 찾을 수 없습니다."),

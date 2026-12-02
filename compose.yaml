@@ -1,0 +1,27 @@
+# 개발용 MySQL. 실행: docker compose up -d
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: body-check-mysql
+    environment:
+      # 비밀번호는 같은 폴더의 .env 파일에서 읽는다 (.env 는 git 에 올리지 않는다)
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?.env 파일에 DB_PASSWORD 를 적어 주세요}
+      MYSQL_DATABASE: body_check
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      # 내 컴퓨터에서만 접속할 수 있게 127.0.0.1 로 묶는다
+      - "127.0.0.1:3306:3306"
+    volumes:
+      # 컨테이너를 지워도 데이터가 남도록 볼륨에 저장한다
+      - body-check-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  body-check-mysql-data:

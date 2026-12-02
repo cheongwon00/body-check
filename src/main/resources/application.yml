@@ -2,11 +2,21 @@ spring:
   application:
     name: body-check
 
+  # 프로젝트 폴더의 .env 파일이 있으면 읽는다 (DB_PASSWORD 등). docker compose 와 같은 파일을 쓴다.
+  config:
+    import: optional:file:.env[.properties]
+
   # --- 데이터베이스 (값은 환경 변수로 넣는다. 비밀번호를 이 파일에 직접 적지 않는다) ---
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/body_check?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
     username: ${DB_USERNAME:root}
     password: "${DB_PASSWORD:}"
+
+  # --- 업로드 용량 제한 (넘으면 컨트롤러에 닿기 전에 거절된다) ---
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
 
   # --- JPA ---
   jpa:
@@ -24,6 +34,11 @@ app:
   cors:
     # 화면(React)의 주소. 여러 개면 쉼표로 구분한다.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  storage:
+    local:
+      # 사진을 저장할 서버 폴더와, 그 사진을 불러올 주소
+      dir: ${IMAGE_STORAGE_DIR:./uploads}
+      base-url: ${IMAGE_BASE_URL:http://localhost:8080/files}
   ranking:
     # 랭킹에 오르기 위한 최소 평가 수
     min-rating-count: 5

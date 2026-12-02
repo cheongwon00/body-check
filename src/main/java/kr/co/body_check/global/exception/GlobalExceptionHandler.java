@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
  * 컨트롤러에서 올라온 예외를 한곳에서 오류 응답으로 바꾼다.
@@ -28,9 +29,21 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(errorCode.getStatus()).body(ErrorResponse.of(errorCode));
 	}
 
+	/** 설정한 업로드 용량(spring.servlet.multipart.*)을 넘은 요청 */
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<ErrorResponse> handleTooLarge(MaxUploadSizeExceededException e) {
+		ErrorCode errorCode = ErrorCode.IMAGE_TOO_LARGE;
+		return ResponseEntity.status(errorCode.getStatus()).body(ErrorResponse.of(errorCode));
+	}
+
 	/** 예상하지 못한 오류. 내부 내용은 응답에 싣지 않고 로그에만 남긴다. */
 	@ExceptionHandler(Exception.class)
 	public ResponseEntity<ErrorResponse> handleUnexpected(Exception e) {
+		// 잘못된 주소, 지원하지 않는 요청 형식 등 Spring 이 이미 상태 코드를 정해 둔 오류는 그 코드를 따른다.
+		if (e instanceof org.springframework.web.ErrorResponse springError) {
+			return ResponseEntity.status(springError.getStatusCode())
+					.body(new ErrorResponse("REQUEST_ERROR", "요청을 처리할 수 없습니다."));
+		}
 		log.error("unexpected error", e);
 		ErrorCode errorCode = ErrorCode.INTERNAL_ERROR;
 		return ResponseEntity.status(errorCode.getStatus()).body(ErrorResponse.of(errorCode));

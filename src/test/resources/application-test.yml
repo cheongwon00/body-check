@@ -7,3 +7,9 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+
+# 테스트 중 올린 사진은 build 폴더 아래에 둔다.
+app:
+  storage:
+    local:
+      dir: ./build/test-uploads
