@@ -1,0 +1,25 @@
+# Grafana 가 켜질 때 데이터 출처 두 곳을 자동으로 등록한다.
+apiVersion: 1
+
+datasources:
+  # 응답 시간과 호출 수 (Spring 서버 → Prometheus)
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+
+  # 일별 방문자 수와 업로드 수 (서비스 DB 를 직접 읽는다)
+  - name: MySQL
+    uid: mysql
+    type: mysql
+    url: mysql:3306
+    user: root
+    jsonData:
+      database: body_check
+    secureJsonData:
+      # compose.yaml 이 .env 의 DB_PASSWORD 를 넘겨 준다.
+      password: $DB_PASSWORD
+    editable: false

@@ -25,6 +25,7 @@
 | `ranking` | 순위 계산 | TOP 20, 닉네임 상세 조회, 랭킹 카드 | 없음 (image를 읽음) |
 | `inquiry` | 문의 접수 | 문의 남기기 | inquiry |
 | `admin` | 운영자 인증과 처리 | 로그인, 이미지 승인·삭제, 문의 처리 상태 변경 | admin |
+| `visit` | 방문 기록 | 일별 방문자 기록 | daily_visit |
 | `global` | 공통 | 보안 설정, 예외 처리, 오류 응답, 등록 일시 자동 입력 | 없음 |
 
 ## ERD와 관계
@@ -117,14 +118,27 @@ erDiagram
 
 ### admin (운영자)
 
-가입 기능은 없고 계정은 직접 넣어 둔다.
+가입 기능은 없다. 서버가 켜질 때 `.env`의 `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD`로 첫 계정을 만든다.
 
 | 칼럼 | 타입 | 제약 | 설명 |
 | --- | --- | --- | --- |
 | id | bigint | PK, 자동 증가 | 운영자 번호 |
 | login_id | varchar(50) | not null, unique | 로그인 아이디 |
 | password | varchar(100) | not null | BCrypt 암호화 값만 저장 |
+| failed_login_count | int | not null, 기본 0 | 연속으로 틀린 로그인 횟수 |
+| locked_until | datetime | null 허용 | 이 시각까지 로그인 잠금 |
 | created_at | datetime | not null | 등록 일시 |
+
+### daily_visit (일별 방문 기록)
+
+한 브라우저가 그날 처음 들어왔을 때 한 줄만 남긴다. 다른 테이블과 관계가 없어 ERD 그림에는 넣지 않았다.
+
+| 칼럼 | 타입 | 제약 | 설명 |
+| --- | --- | --- | --- |
+| id | bigint | PK, 자동 증가 | 번호 |
+| visit_date | date | not null | 방문한 날 (한국 시간) |
+| visitor_key | varchar(36) | not null | 브라우저 식별값 (`X-Rater-Key`와 같은 값) |
+| created_at | datetime | not null | 그날 처음 들어온 시각 |
 
 ## 상태 값과 전이
 
@@ -134,6 +148,7 @@ stateDiagram-v2
   state "image.status" as img {
     [*] --> PENDING
     PENDING --> APPROVED : 운영자 승인
+    APPROVED --> PENDING : 승인 취소
     PENDING --> DELETED : 운영자 삭제 / 본인 삭제
     APPROVED --> DELETED : 운영자 삭제 / 본인 삭제
   }
@@ -145,7 +160,7 @@ stateDiagram-v2
   }
 ```
 
-사진은 PENDING으로 들어와 운영자가 승인하면 APPROVED, 운영자나 본인이 삭제하면 DELETED가 된다. 운영자가 처리하면 `reviewed_at`, `reviewed_by`가 채워지고, 문의는 DONE이 될 때 `processed_at`, `processed_by`가 채워진다. 되돌리면 두 값은 비워진다.
+사진은 PENDING으로 들어와 운영자가 승인하면 APPROVED, 운영자나 본인이 삭제하면 DELETED가 된다. 승인은 취소해서 PENDING으로 되돌릴 수 있지만, DELETED는 사진 파일까지 지우므로 되돌릴 수 없다. 운영자가 처리하면 `reviewed_at`, `reviewed_by`가 채워지고, 문의는 DONE이 될 때 `processed_at`, `processed_by`가 채워진다. 되돌리면 두 값은 비워진다.
 
 ## 도메인 규칙
 
@@ -317,10 +332,57 @@ UPDATE image
 ### 운영자와 보안
 
 - 운영자 기능은 모두 `/api/admin/**` 아래에 두고 ROLE_ADMIN 인증을 요구한다. 그 밖의 API는 로그인 없이 쓴다.
-- 인증 없이 운영자 API를 부르면 로그인 페이지로 보내지 않고 401을 돌려준다.
+- 인증 없이(또는 틀린 토큰으로) 운영자 API를 부르면 로그인 페이지로 보내지 않고 401 `UNAUTHORIZED`를 돌려준다.
 - 오류 응답 형식: `{"code": "ALREADY_RATED", "message": "이미 평가한 사진입니다."}`
 
-운영자 로그인은 JWT로 한다. `/api/admin/login`에서 토큰을 내려주고, 운영자 요청은 `Authorization: Bearer <토큰>` 헤더로 보낸다. 세션을 쓰지 않으므로 CSRF 보호는 꺼 둔다.
+### 운영자 로그인
+
+- 요청: `POST /api/admin/login`, 본문 `{"loginId", "password"}`. 이 주소만 토큰 없이 부를 수 있다.
+- 성공하면 `{"accessToken", "tokenType": "Bearer", "expiresAt"}`을 돌려준다. 이후 요청은 `Authorization: Bearer <토큰>` 헤더로 보낸다.
+- 토큰은 JWT(HS256) 하나만 쓰고 12시간 뒤 만료된다. 재발급 토큰은 없고, 만료되면 다시 로그인한다. 로그아웃은 화면이 토큰을 버리는 것으로 한다.
+- 서버는 세션을 만들지 않는다. 쿠키를 쓰지 않으므로 CSRF 보호는 꺼 둔다.
+- 서명 키는 `.env`의 `JWT_SECRET`(영문 32자 이상)이다. 비워 두면 서버가 켜질 때마다 임시 키를 만들어서, 다시 켜면 이전 토큰이 모두 무효가 된다.
+- 첫 계정: 서버가 켜질 때 `ADMIN_LOGIN_ID`의 계정이 없으면 `ADMIN_PASSWORD`로 만든다. 이미 있으면 그대로 둔다 (나중에 `.env`의 비밀번호를 바꿔도 기존 계정은 바뀌지 않는다).
+
+| 상황 | 응답 |
+| --- | --- |
+| 아이디나 비밀번호가 비어 있음, 본문이 깨짐 | `INVALID_INPUT` (400) |
+| 아이디가 없음, 비밀번호가 틀림 (구분하지 않는다) | `ADMIN_LOGIN_FAILED` (401) |
+| 잠긴 계정 (맞는 비밀번호도 받지 않는다) | `ADMIN_LOGIN_LOCKED` (429) |
+
+- 잠금: 5회 연속 틀리면 10분 동안 잠근다. 중간에 로그인에 성공하면 횟수는 0으로 돌아간다. 잠금이 풀리면 다시 5회를 시도할 수 있다.
+
+### 운영자의 사진 관리
+
+- 목록: `GET /api/admin/images?status=PENDING&page=0`. 상태별로 보고(기본은 PENDING), 먼저 올라온 순으로 한 페이지 20장이다.
+- 응답 항목은 공개 정보에 `status`, `reviewedAt`, `reviewedBy`(운영자 아이디)를 더한 것이다.
+- 상태 변경: `PATCH /api/admin/images/{id}/status`, 본문 `{"status": "APPROVED"}`. 바뀐 사진 정보를 돌려준다.
+  - PENDING ↔ APPROVED는 양쪽으로 바꿀 수 있다. 승인을 취소하면 처리 기록도 지운다.
+  - DELETED는 PENDING이든 APPROVED든 가능하고, 실제 사진 파일도 함께 지운다. 새 사진 삭제와 부적절한 사진 삭제가 이 API 하나다.
+  - 이미 삭제된 사진(본인 삭제 포함)은 어떤 상태로도 바꿀 수 없다: `IMAGE_ALREADY_DELETED` (409).
+  - 없는 사진은 `IMAGE_NOT_FOUND` (404), 잘못된 상태 값은 `INVALID_INPUT` (400).
+
+### 운영자의 문의 관리
+
+- 목록: `GET /api/admin/inquiries?status=PENDING&page=0`. 상태별로 보고(기본은 PENDING), 먼저 들어온 순으로 한 페이지 20개다.
+- 상태 변경: `PATCH /api/admin/inquiries/{id}/status`, 본문 `{"status": "DONE"}`. PENDING ↔ DONE을 양쪽으로 바꿀 수 있다.
+- 없는 문의는 `INQUIRY_NOT_FOUND` (404), 잘못된 상태 값은 `INVALID_INPUT` (400).
+
+### 모니터링
+
+Prometheus가 측정값을 모으고 Grafana로 본다. 대시보드는 `monitoring/grafana/dashboards/body-check.json`에 있다.
+
+| 항목 | 기준 | 출처 |
+| --- | --- | --- |
+| 접속자 수 | 일별 방문자 수. `X-Rater-Key`가 같으면 하루에 한 명으로 센다 | daily_visit 테이블 (Grafana가 DB를 직접 읽음) |
+| 이미지 업로드 수 | image의 `created_at`으로 날짜별 개수. 삭제된 사진도 포함 | image 테이블 (Grafana가 DB를 직접 읽음) |
+| API별 응답 속도 | 호출 수, 평균, 최대 시간. 주소 틀(`/api/images/nickname/{nickname}`) 단위 | 서버 메모리 → `/actuator/prometheus` → Prometheus |
+
+- 방문 기록은 공개 API(`/api/**`) 요청에서 남긴다. 운영자 API, `/api/health`, 사진 파일(`/files/**`)은 세지 않는다.
+- 화면은 모든 요청에 `X-Rater-Key`를 보내야 한다. 값이 없거나 UUID 형식이 아니면 요청은 그대로 처리하고 방문자로만 세지 않는다.
+- 응답 시간은 서버 메모리에 누적하고 서버를 다시 켜면 0부터 센다. Prometheus가 15초마다 읽어 가 따로 쌓아 두므로, 다시 켜기 전의 기록도 Grafana에서는 볼 수 있다.
+- 측정값 주소는 서비스(8080)와 다른 관리용 포트(8081)로 연다. `health`와 `prometheus`만 열고, 배포할 때 이 포트는 밖에서 접속하지 못하게 막는다.
+- 대시보드의 응답 시간 표에서는 운영자 API를 뺀다.
 
 ## 인덱스와 제약
 
@@ -334,6 +396,7 @@ UPDATE image
 | rating | uk_rating_image_rater | image_id, rater_key | 유니크 | 중복 평가 방지 |
 | rating | idx_rating_rater | rater_key | 인덱스 | 평가한 사진 제외 |
 | inquiry | idx_inquiry_status | status, created_at | 인덱스 | 운영자의 새 문의 목록 |
+| daily_visit | uk_daily_visit | visit_date, visitor_key | 유니크 | 하루 한 번만 기록, 날짜별 방문자 수 |
 | admin | (자동) | login_id | 유니크 | 운영자 로그인 |
 
 ## 결정 사항
@@ -346,5 +409,14 @@ UPDATE image
 | 신고 기능 | 넣지 않는다 | report 테이블 없음 |
 | 문의 답변 | 하지 않는다 | inquiry에 연락처, 대상 사진 칼럼 없음 |
 | 랭킹 최소 평가 수 | 5 | 설정 값 `app.ranking.min-rating-count` |
-| 운영자 로그인 | JWT | 토큰 발급 API와 검증 필터 필요, CSRF 끔 |
+| 운영자 로그인 | JWT, 접근 토큰 하나(12시간), 재발급 없음 | 만료되면 다시 로그인. 세션 없음, CSRF 끔 |
+| 첫 운영자 계정 | `.env` 값으로 서버 시작 때 생성 | 계정이 없을 때만 만든다 |
+| 운영자 로그인 실패 제한 | 5회 연속 실패 시 10분 잠금 | admin에 `failed_login_count`, `locked_until` 칼럼 |
+| 사진 상태 되돌리기 | 미처리 ↔ 승인만 가능, 삭제는 되돌릴 수 없음 | 삭제된 사진의 상태 변경은 409 |
+| 운영자 삭제 방식 | 본인 삭제와 같이 사진 파일까지 삭제 | 복구 불가 |
+| 운영자 목록 | 상태별(기본 미처리), 오래된 순, 20개 | 사진과 문의 공통 |
+| 모니터링 도구 | Prometheus + Grafana | compose에 컨테이너 두 개 추가, 관리용 포트 8081 |
+| 접속자 구분 | 브라우저 식별값(`X-Rater-Key`), 일별 방문자 수 | 화면이 모든 요청에 헤더를 보내야 함. daily_visit 테이블 |
+| 업로드 수 집계 | 따로 쌓지 않고 image에서 날짜별로 셈 | 삭제된 사진도 포함 |
+| 응답 속도 기록 | 호출 수, 평균, 최대를 서버 메모리에 누적 | 재시작하면 0부터. 이력은 Prometheus가 보관 |
 | 사진 저장소 | 미정 | `image_url`이 가리킬 곳. 후보 비교 중 |

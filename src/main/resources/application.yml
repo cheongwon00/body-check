@@ -29,6 +29,17 @@ spring:
       hibernate:
         format_sql: true
 
+# --- 모니터링 (Prometheus 가 읽어 간다) ---
+management:
+  server:
+    # 관리용 주소는 서비스(8080)와 다른 포트로 연다. 배포할 때 이 포트는 밖에서 접속하지 못하게 막는다.
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        # 서버 상태(health)와 측정값(prometheus)만 연다.
+        include: health,prometheus
+
 # --- 서비스 설정 ---
 app:
   cors:
@@ -42,3 +53,12 @@ app:
   ranking:
     # 랭킹에 오르기 위한 최소 평가 수
     min-rating-count: 5
+  admin:
+    # 첫 운영자 계정. 서버가 켜질 때 이 아이디의 계정이 없으면 만든다. 비워 두면 만들지 않는다.
+    login-id: ${ADMIN_LOGIN_ID:}
+    password: "${ADMIN_PASSWORD:}"
+  jwt:
+    # 운영자 토큰을 서명하는 비밀 키 (영문 32자 이상). 비워 두면 서버가 켜질 때마다 임시 키를 만든다.
+    secret: "${JWT_SECRET:}"
+    # 토큰 유효 시간. 지나면 다시 로그인한다.
+    expiration-hours: 12

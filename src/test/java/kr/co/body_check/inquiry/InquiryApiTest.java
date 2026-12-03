@@ -40,7 +40,7 @@ class InquiryApiTest {
 
 	@Test
 	void 문의를_남기면_미처리_상태로_저장된다() throws Exception {
-		create("  사진을 지우고 싶은데 비밀번호를 잊었어요.\\n닉네임은 테스트입니다.  ")
+		create("  사진을 지우고 싶은데 비밀번호를 잊었어요.\n닉네임은 테스트입니다.  ")
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.id").isNumber());
 

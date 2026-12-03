@@ -18,11 +18,19 @@ repositories {
 }
 
 dependencies {
+	// 모니터링: 서버 상태와 API별 응답 시간을 /actuator 주소로 내보낸다
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	// 운영자 로그인 토큰(JWT)을 만들고 확인하는 라이브러리
+	implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
+	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
+	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
 	runtimeOnly 'com.mysql:mysql-connector-j'
+	// 측정값을 Prometheus 가 읽는 형식(/actuator/prometheus)으로 바꿔 준다
+	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 	// ImageIO 가 WebP 를 읽을 수 있게 해 주는 플러그인 (Java 기본으로는 WebP 를 읽지 못한다)
 	runtimeOnly 'com.twelvemonkeys.imageio:imageio-webp:3.12.0'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'

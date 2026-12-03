@@ -1,0 +1,13 @@
+# Prometheus 설정: 어디에서 측정값을 가져올지 정한다.
+global:
+  # 15초마다 한 번씩 가져온다.
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: body-check
+    # Spring 서버의 관리용 포트(8081)에서 측정값을 읽는다.
+    metrics_path: /actuator/prometheus
+    static_configs:
+      # host.docker.internal = 도커 컨테이너에서 본 "내 컴퓨터".
+      # Spring 서버를 도커가 아니라 내 컴퓨터에서 직접 실행하기 때문에 이렇게 적는다.
+      - targets: ["host.docker.internal:8081"]

@@ -1,0 +1,10 @@
+# Grafana 가 켜질 때 dashboards 폴더의 대시보드를 자동으로 불러온다.
+apiVersion: 1
+
+providers:
+  - name: body-check
+    type: file
+    # 화면에서 고친 내용을 저장할 수 있게 한다 (단, 파일에는 반영되지 않는다).
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards

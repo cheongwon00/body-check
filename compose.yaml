@@ -1,4 +1,4 @@
-# 개발용 MySQL. 실행: docker compose up -d
+# 개발용 MySQL 과 모니터링 도구(Prometheus, Grafana). 실행: docker compose up -d
 services:
   mysql:
     image: mysql:8.4
@@ -23,5 +23,42 @@ services:
       timeout: 3s
       retries: 20
 
+  # 측정값 수집기. Spring 서버(8081)에서 15초마다 측정값을 읽어 와 쌓아 둔다.
+  prometheus:
+    # TODO: 배포 전에 latest 대신 버전을 고정한다.
+    image: prom/prometheus:latest
+    container_name: body-check-prometheus
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - body-check-prometheus-data:/prometheus
+    extra_hosts:
+      # 리눅스에서도 컨테이너가 host.docker.internal 로 내 컴퓨터를 찾을 수 있게 한다.
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  # 대시보드. 브라우저에서 http://localhost:3000 으로 연다.
+  grafana:
+    # TODO: 배포 전에 latest 대신 버전을 고정한다.
+    image: grafana/grafana:latest
+    container_name: body-check-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      # 대시보드가 서비스 DB 를 읽을 때 쓰는 비밀번호 (datasources.yml 이 사용)
+      DB_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Seoul
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - body-check-grafana-data:/var/lib/grafana
+    depends_on:
+      - mysql
+      - prometheus
+    ports:
+      - "127.0.0.1:3000:3000"
+
 volumes:
   body-check-mysql-data:
+  body-check-prometheus-data:
+  body-check-grafana-data:

@@ -91,6 +91,13 @@ public class Image extends BaseCreatedEntity {
 		this.reviewedAt = now;
 	}
 
+	/** 운영자가 승인을 취소하고 미처리로 되돌린다. 처리 기록도 함께 지운다. */
+	public void resetToPending() {
+		this.status = ImageStatus.PENDING;
+		this.reviewedBy = null;
+		this.reviewedAt = null;
+	}
+
 	/** 운영자가 삭제 처리한다. */
 	public void deleteByAdmin(Admin admin, LocalDateTime now) {
 		this.status = ImageStatus.DELETED;
