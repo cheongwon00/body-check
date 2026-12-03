@@ -184,7 +184,7 @@ stateDiagram-v2
 
 - 응답: id, nickname, imageUrl, avgScore, ratingCount, createdAt. 비밀번호와 운영자 처리 정보(status, reviewed_at, reviewed_by)는 담지 않는다.
 - 닉네임이 없거나 삭제된 사진이면 `IMAGE_NOT_FOUND` (404).
-- 등수는 여기에 담지 않는다. 랭킹의 닉네임 상세 조회에서 준다.
+- 등수는 여기에 담지 않는다. 등수가 필요하면 랭킹의 닉네임 상세 조회(`GET /api/rankings/nickname/{nickname}`)를 쓴다.
 
 ### 목록 조회
 
@@ -227,10 +227,50 @@ UPDATE image
 
 ### 랭킹
 
-- 대상: `status ≠ DELETED`이고 `rating_count`가 최소 평가 수 이상인 사진. 최소 평가 수는 설정 값 `app.ranking.min-rating-count`(현재 5).
-- 정렬: `avg_score` 높은 순, 동점이면 `rating_count` 많은 순. 상위 20개.
-- 내 등수: 나보다 `avg_score`가 높은 대상 사진 수 + 1.
-- 랭킹 카드는 저장하지 않고 화면에서 그려 이미지로 저장한다.
+랭킹 TOP 20: `GET /api/rankings`. 로그인 없이 누구나 쓸 수 있다.
+
+- 대상: `status ≠ DELETED`이고 `rating_count`가 최소 평가 수 이상인 사진(승인 전 포함). 최소 평가 수는 설정 값 `app.ranking.min-rating-count`(현재 5).
+- 정렬: `avg_score` 높은 순 → `rating_count` 많은 순 → 먼저 올린 순(`created_at`, `id`). 상위 20개.
+- 순위 번호는 동점이어도 1, 2, 3으로 이어서 매긴다. 공동 순위는 쓰지 않는다.
+- 응답: rank, id, nickname, imageUrl, avgScore, ratingCount의 목록.
+- 랭킹은 저장하지 않는다. 요청할 때마다 image 테이블에서 계산하고, 화면이 일정 간격으로 다시 불러와 실시간처럼 보여 준다.
+- 닉네임 상세 조회: `GET /api/rankings/nickname/{nickname}`. 응답 모양은 TOP 20의 한 줄과 같다.
+  - 등수 = 랭킹 정렬 기준으로 나보다 앞에 있는 사진 수 + 1. 기준을 목록과 똑같이 맞춰서 목록의 순위와 항상 일치한다. 20위 밖도 계산한다.
+  - 최소 평가 수를 채우지 못한 사진은 랭킹 대상이 아니므로 `rank`가 null이다.
+  - 닉네임이 없거나 삭제된 사진이면 `IMAGE_NOT_FOUND` (404).
+
+추후 계획:
+
+- 응답 속도가 느려지면 결과를 잠깐 저장해 두는 캐시를 추가한다.
+- 화면이 주기적으로 불러오는 방식에서, 서버가 바뀐 순위를 밀어 주는 방식(SSE 또는 웹소켓)으로 바꾼다.
+
+### 랭킹 카드
+
+본인의 순위를 인스타그램 등에 공유하는 이미지다. 서버는 본인 확인과 값 제공만 하고, 이미지는 화면(브라우저)에서 그린다. 서버에 저장하지 않는다.
+
+- 값 조회: `POST /api/rankings/card`에 JSON 본문(nickname, password). 비밀번호가 맞는 본인만 받을 수 있다.
+- 응답: rank, nickname, imageUrl, avgScore, ratingCount, tier, tierName, asOf(기준 날짜, 한국 날짜).
+- 오류: 비어 있으면 `INVALID_INPUT` (400), 사진이 없으면 `IMAGE_NOT_FOUND` (404), 비밀번호가 틀리면 `PASSWORD_MISMATCH` (403). 시도 횟수 제한은 없다.
+- 최소 평가 수를 채우지 못한 사진도 카드를 만들 수 있다. `rank`가 null이면 화면은 순위 자리에 "집계 중"을 표시한다.
+
+카드 구성 (화면에서 그림):
+
+- 크기: 1080×1920 (인스타그램 스토리) 한 가지.
+- 배경 그림: 본인이 올린 사진 또는 기본 이미지 중 사용자가 고른다.
+- 들어가는 값: 닉네임, 평균 점수, 평가자 수, 순위, 구간 이름, 기준 날짜, 서비스 이름과 주소.
+- 저장과 공유: PNG로 저장, 공유 버튼은 기기의 공유 창을 띄운다.
+
+점수 구간과 기본 이미지 (테마 구분 없이 5장을 함께 쓴다, `docs/rank-card-images/macho/`):
+
+| tier | 조건 | 이름 | 기본 이미지 |
+| --- | --- | --- | --- |
+| 0 | 평가 0개 | 입문 | `tier0-beginner.svg` 빈 바벨 봉 |
+| 1 | 평균 1.00~1.99 | 헬린이 | `tier1-rookie.svg` 작은 덤벨 |
+| 2 | 평균 2.00~2.99 | 쇠질 중 | `tier2-lifting.svg` 원판 하나 끼운 바벨 |
+| 3 | 평균 3.00~3.99 | 헬창 | `tier3-gymrat.svg` 원판 여러 장 낀 바벨 |
+| 4 | 평균 4.00~5.00 | 상남자 | `tier4-alpha.svg` 불꽃이 붙은 풀 원판 바벨과 왕관 |
+
+점수는 1~5점만 줄 수 있어 평균이 1.00 미만일 수 없으므로, tier 0은 아직 평가가 없는 사진 전용이다. 구간은 평균의 소수점을 버려서 정한다(`RankTier`).
 
 ### 비밀번호와 삭제
 

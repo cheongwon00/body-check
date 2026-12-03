@@ -169,6 +169,19 @@ public class ImageService {
 	 */
 	@Transactional
 	public void delete(String rawNickname, String password) {
+		Image image = findOwned(rawNickname, password);
+		image.deleteByOwner();
+		imageStorage.delete(image.getImageUrl());
+	}
+
+	/**
+	 * 닉네임과 비밀번호가 맞는 (삭제되지 않은) 사진을 찾는다. "본인 확인"이 필요한 기능이 함께 쓴다
+	 * (사진 삭제, 랭킹 카드 생성).
+	 *
+	 * 비어 있으면 INVALID_INPUT, 사진이 없으면 IMAGE_NOT_FOUND, 비밀번호가 틀리면 PASSWORD_MISMATCH.
+	 */
+	@Transactional(readOnly = true)
+	public Image findOwned(String rawNickname, String password) {
 		if (rawNickname == null || rawNickname.isBlank() || password == null || password.isEmpty()) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
@@ -183,9 +196,7 @@ public class ImageService {
 		if (!matches) {
 			throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
 		}
-
-		image.deleteByOwner();
-		imageStorage.delete(image.getImageUrl());
+		return image;
 	}
 
 	private String validateNickname(String rawNickname) {

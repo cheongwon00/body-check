@@ -1,5 +1,7 @@
 package kr.co.body_check.image.repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -27,10 +29,35 @@ public interface ImageRepository extends JpaRepository<Image, Long> {
 	Page<Image> findByStatusNot(ImageStatus status, Pageable pageable);
 
 	/**
-	 * 랭킹 TOP 20: 특정 상태(DELETED)가 아니고 최소 평가 수 이상인 사진을 평균 점수, 평가 수 순으로.
+	 * 랭킹 대상: 특정 상태(DELETED)가 아니고 최소 평가 수 이상인 사진.
+	 * 정렬 기준과 개수(TOP 20)는 Pageable 로 넘긴다. List 로 받으므로 전체 개수를 세는 쿼리는 나가지 않는다.
 	 */
-	List<Image> findTop20ByStatusNotAndRatingCountGreaterThanEqualOrderByAvgScoreDescRatingCountDesc(
-			ImageStatus status, int minRatingCount);
+	List<Image> findByStatusNotAndRatingCountGreaterThanEqual(
+			ImageStatus status, int minRatingCount, Pageable pageable);
+
+	/**
+	 * 랭킹에서 주어진 사진보다 앞에 있는 사진의 수. 등수 = 이 값 + 1.
+	 *
+	 * "앞"의 기준은 랭킹 목록의 정렬과 똑같이 맞춘다 (RankingService.RANKING_ORDER):
+	 * 평균 점수 높은 순 → 평가 수 많은 순 → 먼저 올린 순 → id 작은 순.
+	 * 기준이 다르면 목록에 보이는 순위와 상세 조회의 순위가 어긋난다.
+	 */
+	@Query("""
+			select count(i) from Image i
+			 where i.status <> :excludedStatus
+			   and i.ratingCount >= :minRatingCount
+			   and (i.avgScore > :avgScore
+			     or (i.avgScore = :avgScore and i.ratingCount > :ratingCount)
+			     or (i.avgScore = :avgScore and i.ratingCount = :ratingCount and i.createdAt < :createdAt)
+			     or (i.avgScore = :avgScore and i.ratingCount = :ratingCount and i.createdAt = :createdAt
+			         and i.id < :id))
+			""")
+	long countRankedAhead(@Param("excludedStatus") ImageStatus excludedStatus,
+			@Param("minRatingCount") int minRatingCount,
+			@Param("avgScore") BigDecimal avgScore,
+			@Param("ratingCount") int ratingCount,
+			@Param("createdAt") LocalDateTime createdAt,
+			@Param("id") Long id);
 
 	/**
 	 * 랜덤 평가용 사진 한 장.
