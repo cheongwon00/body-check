@@ -1,5 +1,6 @@
 package kr.co.body_check.image.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import kr.co.body_check.image.domain.Image;
@@ -17,12 +18,40 @@ public interface ImageRepository extends JpaRepository<Image, Long> {
 
 	Optional<Image> findByNickname(String nickname);
 
-	/** 상태별 목록 (최신순 정렬은 Pageable 로 넘긴다). 홈 목록과 운영자 목록에 쓴다. */
+	/** 특정 상태의 목록 (정렬은 Pageable 로 넘긴다). 운영자의 "미처리 사진" 목록에 쓴다. */
 	Page<Image> findByStatus(ImageStatus status, Pageable pageable);
 
-	/** 랭킹 TOP 20: 최소 평가 수 이상인 사진을 평균 점수, 평가 수 순으로. */
-	List<Image> findTop20ByStatusAndRatingCountGreaterThanEqualOrderByAvgScoreDescRatingCountDesc(
+	/**
+	 * 특정 상태가 아닌 목록. 사용자 화면은 승인 전 사진도 보여 주므로 findByStatusNot(DELETED, ...) 로 쓴다.
+	 */
+	Page<Image> findByStatusNot(ImageStatus status, Pageable pageable);
+
+	/**
+	 * 랭킹 TOP 20: 특정 상태(DELETED)가 아니고 최소 평가 수 이상인 사진을 평균 점수, 평가 수 순으로.
+	 */
+	List<Image> findTop20ByStatusNotAndRatingCountGreaterThanEqualOrderByAvgScoreDescRatingCountDesc(
 			ImageStatus status, int minRatingCount);
+
+	/**
+	 * 랜덤 평가용 사진 한 장.
+	 * 삭제되지 않았고, 이 평가자가 아직 평가하지 않았고, 제외 목록(방금 넘긴 사진)에 없는 것 중 무작위.
+	 *
+	 * ORDER BY RAND() 는 조건에 맞는 사진 전체에 난수를 매겨 정렬하므로 사진이 아주 많아지면 느려진다.
+	 * 수천 장 규모에서는 충분하고, 응답 속도가 느려지면 그때 방식을 바꾼다.
+	 *
+	 * @param excludeIds 비어 있으면 안 된다 (IN () 은 SQL 오류). 제외할 것이 없으면 -1 하나를 넣어 넘긴다.
+	 */
+	@Query(value = """
+			SELECT i.* FROM image i
+			 WHERE i.status <> 'DELETED'
+			   AND i.id NOT IN (:excludeIds)
+			   AND NOT EXISTS (SELECT 1 FROM rating r
+			                    WHERE r.image_id = i.id AND r.rater_key = :raterKey)
+			 ORDER BY RAND()
+			 LIMIT 1
+			""", nativeQuery = true)
+	Optional<Image> findRandomUnrated(@Param("raterKey") String raterKey,
+			@Param("excludeIds") Collection<Long> excludeIds);
 
 	/**
 	 * 평가 한 건을 집계 값에 반영한다.

@@ -98,6 +98,14 @@ public class Image extends BaseCreatedEntity {
 		this.reviewedAt = now;
 	}
 
+	/**
+	 * 올린 사람이 직접 삭제한다. 행은 남기고 상태만 바꾼다.
+	 * 운영자가 처리한 것이 아니므로 reviewed_at, reviewed_by 는 건드리지 않는다.
+	 */
+	public void deleteByOwner() {
+		this.status = ImageStatus.DELETED;
+	}
+
 	public boolean isDeleted() {
 		return this.status == ImageStatus.DELETED;
 	}
