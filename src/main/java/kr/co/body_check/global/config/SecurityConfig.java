@@ -100,6 +100,8 @@ public class SecurityConfig {
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/api/**", config);
+		// 사진 파일도 허용한다. 화면이 랭킹 카드를 그릴 때 사진을 캔버스에 올린 뒤 이미지로 저장하려면 필요하다.
+		source.registerCorsConfiguration("/files/**", config);
 		return source;
 	}
 }
