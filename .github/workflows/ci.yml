@@ -1,0 +1,53 @@
+# CI: 코드를 올릴 때마다 GitHub 의 컴퓨터가 빌드하고 테스트를 돌린다.
+# 결과는 저장소의 Actions 탭과 커밋 옆의 ✓ / ✗ 표시로 볼 수 있다.
+name: CI
+
+# 언제 실행할지
+on:
+  push:
+    branches: [main] # main 에 올렸을 때
+  pull_request: # PR 을 만들거나 PR 에 커밋을 더했을 때
+
+# 이 작업이 저장소에 할 수 있는 일. 코드를 읽기만 하면 되므로 읽기 권한만 준다.
+permissions:
+  contents: read
+
+# 같은 브랜치에 연달아 올리면, 앞에 돌던 검사는 취소하고 최신 것만 돌린다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: 빌드와 테스트
+    runs-on: ubuntu-latest # GitHub 이 빌려주는 리눅스 컴퓨터
+    timeout-minutes: 15
+    env:
+      # 서비스가 한국 시간 기준(일별 방문자, 랭킹 카드 날짜)이라 내 컴퓨터와 같은 시간대로 맞춘다.
+      TZ: Asia/Seoul
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@v6
+
+      - name: Java 21 설치
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Gradle 이 내려받은 라이브러리를 저장해 두었다가 다음 실행 때 다시 쓴다 (캐시). 두 번째부터 빨라진다.
+      - name: Gradle 준비
+        uses: gradle/actions/setup-gradle@v6
+
+      # 테스트는 MySQL 대신 메모리 DB(H2)를 쓰므로 DB 를 따로 띄우지 않아도 된다.
+      - name: 테스트 실행
+        run: ./gradlew test
+
+      # 실패했을 때만 테스트 보고서를 남긴다. Actions 화면에서 내려받아 어떤 테스트가 왜 실패했는지 본다.
+      - name: 테스트 보고서 저장
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: build/reports/tests/test
+          retention-days: 7
