@@ -28,6 +28,9 @@ dependencies {
 	implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
 	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+	// AWS S3 에 사진을 올리는 라이브러리. platform(...) 은 AWS 라이브러리들의 버전을 한 번에 맞춰 준다.
+	implementation platform('software.amazon.awssdk:bom:2.54.17')
+	implementation 'software.amazon.awssdk:s3'
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	// 측정값을 Prometheus 가 읽는 형식(/actuator/prometheus)으로 바꿔 준다
 	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'

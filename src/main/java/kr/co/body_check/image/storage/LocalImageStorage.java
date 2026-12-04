@@ -6,13 +6,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * 서버의 폴더에 사진을 저장한다. 개발용이자 저장소를 정하기 전까지의 임시 구현.
+ * 서버의 폴더에 사진을 저장한다. 내 컴퓨터와 테스트에서 쓰는 구현 (운영 서버는 S3ImageStorage).
  * 저장한 파일은 StorageWebConfig 가 /files/** 주소로 내보낸다.
+ *
+ * app.storage.type 이 local 이거나 정해지지 않았을 때만 켜진다.
  */
 @Component
+@ConditionalOnProperty(name = "app.storage.type", havingValue = "local", matchIfMissing = true)
 public class LocalImageStorage implements ImageStorage {
 
 	private final Path root;

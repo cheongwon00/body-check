@@ -46,10 +46,21 @@ app:
     # 화면(React)의 주소. 여러 개면 쉼표로 구분한다.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   storage:
+    # 사진을 어디에 저장할지: local(서버 폴더, 개발용) 또는 s3(AWS S3, 운영용)
+    type: ${IMAGE_STORAGE_TYPE:local}
     local:
       # 사진을 저장할 서버 폴더와, 그 사진을 불러올 주소
       dir: ${IMAGE_STORAGE_DIR:./uploads}
       base-url: ${IMAGE_BASE_URL:http://localhost:8080/files}
+    s3:
+      # 버킷 이름. type 이 s3 이면 꼭 적어야 한다.
+      bucket: ${S3_BUCKET:}
+      # 버킷이 있는 리전 (서울)
+      region: ${AWS_REGION:ap-northeast-2}
+      # 버킷 안에서 사진을 모아 둘 폴더
+      key-prefix: images
+      # 사진을 불러올 주소. 비워 두면 버킷의 기본 주소(https://버킷.s3.리전.amazonaws.com)를 쓴다.
+      base-url: ${S3_BASE_URL:}
   ranking:
     # 랭킹에 오르기 위한 최소 평가 수
     min-rating-count: 5

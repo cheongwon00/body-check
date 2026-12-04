@@ -1,8 +1,11 @@
 package kr.co.body_check.image.storage;
 
 /**
- * 사진 파일을 보관하는 곳. 지금은 서버 폴더(LocalImageStorage)에 저장하고,
- * 나중에 R2 나 S3 로 바꿀 때는 이 인터페이스의 구현만 새로 만들면 된다.
+ * 사진 파일을 보관하는 곳. 구현이 두 가지 있고 설정(app.storage.type)으로 고른다.
+ * - local: 서버 폴더 (LocalImageStorage). 내 컴퓨터와 테스트용
+ * - s3: AWS S3 버킷 (S3ImageStorage). 운영 서버용
+ *
+ * 사진을 쓰는 쪽(ImageService 등)은 이 인터페이스만 알고, 실제로 어디에 저장되는지는 모른다.
  */
 public interface ImageStorage {
 
