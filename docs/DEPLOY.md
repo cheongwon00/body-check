@@ -41,7 +41,7 @@
 
 리전은 버킷과 같은 **시드니**.
 
-1. **EC2 만들기**: Ubuntu, `t3.small`(메모리 2GB), 디스크 20GB. 키 페어를 새로 만들어 `.pem` 파일을 잘 보관한다.
+1. **EC2 만들기**: Ubuntu, `t3.micro`(메모리 1GB), 디스크 20GB. 메모리가 모자라면 나중에 인스턴스를 중지하고 유형을 `t3.small`로 바꿀 수 있다. 키 페어를 새로 만들어 `.pem` 파일을 잘 보관한다.
 2. **보안 그룹** (서버의 방화벽): 아래 세 가지만 연다.
 
    | 포트 | 누구에게 | 용도 |
@@ -78,8 +78,8 @@ exit                               # 나갔다가 다시 접속해야 적용된�
 다시 접속해서:
 
 ```bash
-# 스왑 2GB: 메모리가 모자랄 때 디스크를 대신 쓴다. 이미지를 만들 때 메모리를 많이 써서 필요하다.
-sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+# 스왑 4GB: 메모리가 모자랄 때 디스크를 대신 쓴다. 메모리가 1GB 뿐이라 꼭 필요하다 (특히 이미지를 만들 때).
+sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile
 sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
@@ -101,7 +101,7 @@ cd ~/app/body-check-be/deploy
 docker compose -f compose.prod.yaml up -d --build
 ```
 
-처음에는 이미지를 만드느라 10분 넘게 걸릴 수 있다. 확인:
+처음에는 이미지를 만드느라 20~30분 걸릴 수 있다 (메모리가 작아 스왑을 쓰기 때문). 멈춘 것처럼 보여도 기다린다. 확인:
 
 ```bash
 docker compose -f compose.prod.yaml ps              # 세 개가 모두 Up 인가
@@ -140,7 +140,8 @@ docker compose -f compose.prod.yaml exec mysql mysql -uroot -p body_check    # D
 | 인증서 오류 | `logs web`. DuckDNS IP가 틀리면 발급에 실패한다. 고친 뒤 `restart web` |
 | 화면은 뜨는데 데이터가 없다 | `logs app`. DB 접속 오류면 `.env`의 `DB_PASSWORD` 확인 |
 | 사진 업로드 실패 | `logs app`. `Unable to load credentials`면 1번의 4, 5 / `AccessDenied`면 역할의 정책 |
-| 이미지 만들다가 멈춘다 | 메모리 부족. `free -h`로 스왑이 켜져 있는지 확인 |
+| 이미지 만들다가 멈춘다 | 메모리 부족. `free -h`로 스왑이 켜져 있는지 확인. 그래도 안 되면 인스턴스를 `t3.small`로 키운다 |
+| 서비스가 가끔 죽었다 살아난다 | 메모리 부족. `docker stats`로 사용량을 보고, 계속되면 `t3.small`로 키운다 |
 
 ## 아직 하지 않은 것
 

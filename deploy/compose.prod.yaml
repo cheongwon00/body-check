@@ -20,6 +20,13 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+      # --- 메모리가 1GB 인 서버(t3.micro)에 맞춘 설정 ---
+      # 성능 통계 수집을 끈다. MySQL 이 쓰는 메모리가 가장 크게 줄어든다 (쓰지 않는 기능이다).
+      - --performance-schema=OFF
+      # 데이터를 메모리에 올려 두는 공간의 크기
+      - --innodb-buffer-pool-size=128M
+      # 동시에 받을 접속 수. Spring 은 10개만 쓴다.
+      - --max-connections=30
     volumes:
       # 컨테이너를 새로 만들어도 데이터가 남도록 볼륨에 저장한다.
       - mysql-data:/var/lib/mysql
@@ -50,8 +57,10 @@ services:
       CORS_ALLOWED_ORIGINS: https://${DOMAIN:?deploy/.env 에 DOMAIN 을 적어 주세요}
       # 서비스가 한국 시간 기준(일별 방문자, 업로드 시각)이라 서버가 어디에 있든 한국 시간으로 맞춘다.
       TZ: Asia/Seoul
-      # Java 가 쓸 메모리의 최대치. 서버 메모리(2GB)를 MySQL 과 나눠 쓰므로 제한해 둔다.
-      JAVA_TOOL_OPTIONS: -Xmx512m -Duser.timezone=Asia/Seoul
+      # Java 가 쓸 메모리의 최대치. 서버 메모리(1GB)를 MySQL 과 나눠 쓰므로 작게 제한한다.
+      # UseSerialGC: 메모리를 가장 적게 쓰는 방식으로 정리한다 (작은 서버에 맞다).
+      # 서버를 t3.small(2GB) 이상으로 키우면 -Xmx512m 로 올린다.
+      JAVA_TOOL_OPTIONS: -Xmx320m -XX:+UseSerialGC -Duser.timezone=Asia/Seoul
     depends_on:
       mysql:
         # DB 가 준비된 뒤에 켠다.
